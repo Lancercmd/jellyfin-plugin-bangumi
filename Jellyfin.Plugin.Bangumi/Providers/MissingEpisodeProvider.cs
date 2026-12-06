@@ -107,7 +107,9 @@ public class MissingEpisodeProvider(ArchiveData archive, ILibraryManager library
                     SeriesName = item.Name,
                     SeasonId = season.Id,
                     SeasonName = season.Name,
-                    SeriesPresentationUniqueKey = item.GetPresentationUniqueKey()
+                    SeriesPresentationUniqueKey = item.GetPresentationUniqueKey(),
+                    // Placeholder path prevents Path.Combine(null, ...) crash in ImageSaver
+                    Path = path != null ? System.IO.Path.Combine(path, $".bangumi-missing-{source.Id}") : null
                 };
                 ApplyMetadata(placeholder, source, season, local);
                 placeholder.SetProviderId(OwnershipKey, "1");

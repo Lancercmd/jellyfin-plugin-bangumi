@@ -65,13 +65,14 @@ public class EpisodeMetadataRefreshTask(Logger<EpisodeMetadataRefreshTask> log, 
                 continue;
             }
 
-            // update episode metadata
-            if (!string.IsNullOrEmpty(episode.Name))
-                item.Name = episode.Name;
-            if (!string.IsNullOrEmpty(episode.OriginalName))
+            // update episode metadata (same fallback as EpisodeProvider: "第 X 话" for empty names)
+            var displayName = !string.IsNullOrWhiteSpace(episode.Name) ? episode.Name : $"第 {episode.Order:0} 话";
+            if (!string.IsNullOrWhiteSpace(displayName))
+                item.Name = displayName;
+            if (!string.IsNullOrWhiteSpace(episode.OriginalName))
                 item.OriginalTitle = episode.OriginalName;
-            if (!string.IsNullOrEmpty(episode.Description))
-                item.Overview = string.IsNullOrEmpty(episode.Description) ? null : episode.Description;
+            if (!string.IsNullOrWhiteSpace(episode.Description))
+                item.Overview = episode.Description;
 
             log.Info("update metadata for episode #{Id} {Name}", bangumiId, item.Name);
 
