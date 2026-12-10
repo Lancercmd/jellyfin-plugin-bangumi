@@ -13,6 +13,7 @@ using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Providers;
+using Jellyfin.Plugin.Bangumi.Parser.BangumiPlusParser;
 
 namespace Jellyfin.Plugin.Bangumi.Providers;
 
@@ -41,6 +42,73 @@ public class SeriesProvider(BangumiApi api, Logger<SeriesProvider> log)
             subjectId = localConfiguration.Id;
         else
             _ = int.TryParse(info.ProviderIds.GetOrDefault(Constants.ProviderName), out subjectId);
+
+        if (subjectId == 0 && Configuration.AlwaysGetTitleByAnitomySharp)
+        {
+            var anitomy = new Anitomy(baseName);
+            var searchName = anitomy.ExtractAnimeTitle() ?? info.Name;
+            log.Info("Searching {Name} in bgm.tv with AnitomySharp", searchName);
+            // 不保证使用非原名或中文进行查询时返回正确结果
+            var searchResult = await api.SearchSubject(searchName, cancellationToken);
+            if (info.Year != null)
+                searchResult = searchResult.Where(x => x.ProductionYear == null || x.ProductionYear == info.Year?.ToString());
+            if (searchResult.Any())
+                subjectId = searchResult.First().Id;
+        }
+
+        // Bangumi+ TitleNormalizer: clean folder name, extract embedded Bangumi ID, year/quarter
+        if (subjectId == 0)
+        {
+            var folderName = Path.GetFileName(Path.GetDirectoryName(info.Path) ?? info.Path);
+            var parsed = TitleNormalizer.Parse(folderName ?? info.Name);
+
+            // Embedded Bangumi ID in folder name like [bangumi-283846]
+            if (parsed.BangumiId != null && int.TryParse(parsed.BangumiId, out var embeddedId) && embeddedId > 0)
+            {
+                log.Info("BangumiPlus: found embedded Bangumi ID {Id} in folder name", embeddedId);
+                subjectId = embeddedId;
+            }
+
+            // Search with cleaned title
+            if (subjectId == 0 && !string.IsNullOrWhiteSpace(parsed.Title))
+            {
+                log.Info("BangumiPlus: searching cleaned title '{Title}' (year={Year}, quarter={Quarter})",
+                    parsed.Title, parsed.Year, parsed.Quarter);
+                var searchResult = await api.SearchSubject(parsed.Title, cancellationToken);
+                var candidates = searchResult.ToList();
+
+                // Filter by year if available
+                if (parsed.Year is int year)
+                {
+                    var dated = candidates
+                        .Where(x => x.AirDate?.StartsWith(year.ToString(), StringComparison.Ordinal) == true)
+                        .ToList();
+                    if (dated.Count > 0)
+                    {
+                        subjectId = dated[0].Id;
+                        log.Info("BangumiPlus: year-filtered match �?subject {Id}", subjectId);
+                    }
+                }
+
+                // Exact title match as fallback
+                if (subjectId == 0)
+                {
+                    var exact = candidates.FirstOrDefault(x =>
+                        string.Equals(x.Name, parsed.Title, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(x.ChineseName, parsed.Title, StringComparison.OrdinalIgnoreCase));
+                    if (exact != null)
+                    {
+                        subjectId = exact.Id;
+                        log.Info("BangumiPlus: exact title match �?subject {Id}", subjectId);
+                    }
+                    else if (candidates.Count > 0)
+                    {
+                        subjectId = candidates[0].Id;
+                        log.Info("BangumiPlus: first result match �?subject {Id}", subjectId);
+                    }
+                }
+            }
+        }
 
         if (subjectId == 0)
         {

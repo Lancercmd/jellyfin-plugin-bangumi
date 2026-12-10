@@ -33,6 +33,10 @@ public class SubjectImageProvider(BangumiApi api)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        // Items without a filesystem path cannot cache images locally (Path.Combine crash)
+        if (string.IsNullOrEmpty(item.Path))
+            return [];
+
         if (!int.TryParse(item.GetProviderId(Constants.ProviderName), out var id))
             return [];
 

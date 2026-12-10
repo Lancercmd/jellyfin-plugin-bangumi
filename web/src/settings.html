@@ -34,21 +34,23 @@
                                     <p class="fieldDescription" id="oauth-app-status" role="status">
                                         正在读取应用设置…
                                     </p>
-                                    <label for="oauth-callback">在 Bangumi 应用中登记的回调地址</label>
-                                    <input
-                                        class="emby-input"
-                                        data-config-ignore
-                                        id="oauth-callback"
-                                        type="url"
-                                        readonly />
-                                    <button class="raised emby-button" id="oauth-copy" type="button">
-                                        复制回调地址
-                                    </button>
-                                    <p class="fieldDescription">
-                                        更换或清除应用后，原应用签发的绑定可能需要重新授权才能续期。
-                                    </p>
                                     <div class="inputContainer">
-                                        <label for="oauth-app-id">新 App ID（必填）</label>
+                                        <label class="inputLabel inputLabelUnfocused" for="oauth-callback">在 Bangumi 应用中登记的回调地址</label>
+                                        <input
+                                            class="emby-input"
+                                            data-config-ignore
+                                            id="oauth-callback"
+                                            type="url"
+                                            readonly />
+                                        <div class="bangumi-tool-actions">
+                                            <bangumi-button variant="secondary"><button id="oauth-copy" type="button">复制回调地址</button></bangumi-button>
+                                        </div>
+                                        <div class="fieldDescription">
+                                            更换或清除应用后，原应用签发的绑定可能需要重新授权才能续期。
+                                        </div>
+                                    </div>
+                                    <div class="inputContainer">
+                                        <label class="inputLabel inputLabelUnfocused" for="oauth-app-id">新 App ID（必填）</label>
                                         <input
                                             class="emby-input"
                                             data-config-ignore
@@ -60,7 +62,7 @@
                                             spellcheck="false" />
                                     </div>
                                     <div class="inputContainer">
-                                        <label for="oauth-app-secret">新 Client Secret（必填）</label>
+                                        <label class="inputLabel inputLabelUnfocused" for="oauth-app-secret">新 Client Secret（必填）</label>
                                         <input
                                             class="emby-input"
                                             data-config-ignore
@@ -71,16 +73,10 @@
                                             type="password"
                                             autocomplete="new-password" />
                                     </div>
-                                    <button
-                                        class="raised emby-button"
-                                        id="oauth-app-replace"
-                                        form="oauth-app-form"
-                                        disabled>
-                                        保存并替换应用
-                                    </button>
-                                    <button class="raised emby-button" id="oauth-app-clear" type="button" disabled>
-                                        清除自定义应用
-                                    </button>
+                                    <div class="bangumi-tool-actions">
+                                        <bangumi-button variant="primary"><button id="oauth-app-replace" form="oauth-app-form" disabled>保存并替换应用</button></bangumi-button>
+                                        <bangumi-button variant="danger"><button id="oauth-app-clear" type="button" disabled>清除自定义应用</button></bangumi-button>
+                                    </div>
                                 </details>
                                 <div class="bangumi-sync-subsection">
                                     <h3 class="bangumi-settings-subheading" id="playback-sync-heading">播放状态同步</h3>
@@ -204,7 +200,7 @@
                                     </div>
                                 </div>
                                 <div class="selectContainer">
-                                    <label class="selectLabel" for="RequestTimeout">请求超时时间</label>
+                                    <label class="selectLabel">请求超时时间</label>
                                     <bangumi-select>
                                         <select class="emby-select-withcolor emby-select" id="RequestTimeout">
                                             <option value="5000">5 秒</option>
@@ -233,7 +229,7 @@
                                     </label>
                                 </bangumi-checkbox>
                                 <div class="selectContainer">
-                                    <label class="selectLabel" for="SeasonGuessMaxSearchCount">
+                                    <label class="selectLabel">
                                         季度搜索最大请求数
                                     </label>
                                     <bangumi-select>
@@ -251,7 +247,7 @@
                                     </div>
                                 </div>
                                 <div class="selectContainer">
-                                    <label class="selectLabel" for="RatingUpdateMinInterval">更新评分频率</label>
+                                    <label class="selectLabel">更新评分频率</label>
                                     <bangumi-select>
                                         <select class="emby-select-withcolor emby-select" id="RatingUpdateMinInterval">
                                             <option value="3">3天</option>
@@ -277,7 +273,7 @@
                                             翻译
                                         </h3>
                                         <div class="selectContainer">
-                                            <label class="selectLabel" for="TranslationPreference">标题翻译</label>
+                                            <label class="selectLabel">标题翻译</label>
                                             <bangumi-select>
                                                 <select
                                                     class="emby-select-withcolor emby-select"
@@ -292,7 +288,7 @@
                                             </bangumi-select>
                                         </div>
                                         <div class="selectContainer">
-                                            <label class="selectLabel" for="PersonTranslationPreference">
+                                            <label class="selectLabel">
                                                 人物名称翻译
                                             </label>
                                             <bangumi-select>
@@ -395,7 +391,7 @@
                                             </bangumi-checkbox>
                                         </bangumi-checkbox-group>
                                         <div class="selectContainer">
-                                            <label class="selectLabel" for="FuzzyWuzzyScore">FuzzyWuzzy 过滤阈值</label>
+                                            <label class="selectLabel">FuzzyWuzzy 过滤阈值</label>
                                             <bangumi-select>
                                                 <select class="emby-select-withcolor emby-select" id="FuzzyWuzzyScore">
                                                     <option value="0">0</option>
@@ -492,8 +488,7 @@
                                                 <span id="UseBangumiSeasonTitle-label">
                                                     使用 Bangumi 词条作为季名称
                                                 </span>
-                                                <span class="fieldDescription" id="UseBangumiSeasonTitle-description">
-                                                    会将默认的“第 * 季”替换为对应条目的标题，如 ***** ** 篇。
+                                                <span class="fieldDescription" id="UseBangumiSeasonTitle-description">用 Bangumi 条目标题作为季名称；条目名为空时自动回退为「正片 / 特典 / 第 X 季」。
                                                 </span>
                                             </label>
                                         </bangumi-checkbox>
@@ -579,12 +574,13 @@
                                     </label>
                                 </bangumi-checkbox>
                                 <div class="selectContainer">
-                                    <label class="selectLabel" for="EpisodeParser">剧集解析器</label>
+                                    <label class="selectLabel">剧集解析器</label>
                                     <bangumi-select>
                                         <select class="emby-select-withcolor emby-select" id="EpisodeParser">
                                             <option value="Basic">基础</option>
                                             <option value="AnitomySharp">AnitomySharp</option>
                                             <option value="Torrent">混合</option>
+                                            <option value="BangumiPlus">Bangumi+</option>
                                         </select>
                                     </bangumi-select>
                                 </div>
@@ -1146,7 +1142,7 @@
                                                         输入待测试文本后，可查看白名单、特典、杂项规则分别命中了哪一条。正则测试基于当前页面内容，未保存的修改也会参与测试。仅用于模拟测试，实际以服务端逻辑为准。
                                                     </div>
                                                     <div class="selectContainer bangumi-tool-selectContainer">
-                                                        <label class="selectLabel" for="RegexToolPathType">
+                                                        <label class="selectLabel">
                                                             输入类型
                                                         </label>
                                                         <bangumi-select>
@@ -1201,6 +1197,35 @@
                                             </div>
                                         </div>
                                     </div>
+                                </div>
+                                <div
+                                    class="episode-parser-options bangumi-settings-group"
+                                    episode-parser="BangumiPlus"
+                                    style="display: none"
+                                    role="group"
+                                    aria-labelledby="parser-BangumiPlus-heading"
+                                >
+                                    <h3 class="bangumi-settings-subheading" id="parser-BangumiPlus-heading">
+                                        Bangumi+ 设置
+                                    </h3>
+                                    <div class="fieldDescription">
+                                        使用增强的文件名解析和匹配算法，支持粉丝字幕组命名、集数偏移自动对齐。
+                                    </div>
+                                    <bangumi-checkbox class="checkboxContainer checkboxContainer-withDescription">
+                                        <input
+                                            aria-labelledby="AutoEpisodeOffset-label"
+                                            aria-describedby="AutoEpisodeOffset-description"
+                                            slot="control"
+                                            id="AutoEpisodeOffset"
+                                            type="checkbox"
+                                        />
+                                        <label slot="label" for="AutoEpisodeOffset">
+                                            <span id="AutoEpisodeOffset-label">自动集数偏移</span>
+                                            <span class="fieldDescription" id="AutoEpisodeOffset-description"
+                                                >当 Bangumi 首话 sort 不是 0/1 时，自动把本地第 01 集对齐到正确位置。</span
+                                            >
+                                        </label>
+                                    </bangumi-checkbox>
                                 </div>
                             </div>
                         </div>
@@ -1263,7 +1288,7 @@
                                     <section class="bangumi-settings-group" aria-labelledby="archive-usage-heading">
                                         <h3 class="bangumi-settings-subheading" id="archive-usage-heading">数据使用</h3>
                                         <div class="selectContainer">
-                                            <label class="selectLabel" for="DaysBeforeUsingArchiveData">
+                                            <label class="selectLabel">
                                                 近期剧集使用在线数据
                                             </label>
                                             <bangumi-select>
@@ -1338,7 +1363,7 @@
                                 <div class="bangumi-media-browser">
                                     <div class="bangumi-media-toolbar">
                                         <div class="selectContainer">
-                                            <label class="selectLabel" for="bangumi-media-library-select">媒体库</label>
+                                            <label class="selectLabel">媒体库</label>
                                             <bangumi-select>
                                                 <select
                                                     class="emby-select-withcolor emby-select"
@@ -1490,7 +1515,7 @@
                                 </div>
                             </div>
                             <div class="selectContainer">
-                                <label class="selectLabel" for="bangumi-media-config-directory-type">目录类型</label>
+                                <label class="selectLabel">目录类型</label>
                                 <bangumi-segmented-select>
                                     <select
                                         data-config-ignore

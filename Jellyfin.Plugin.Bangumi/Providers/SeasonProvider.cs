@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -147,7 +147,7 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
         if (subject == null)
             return result;
 
-        FillSeasonMetadata(result, subject);
+        FillSeasonMetadata(result, subject, info.IndexNumber);
 
         if (info.IndexNumber != null)
         {
@@ -175,17 +175,28 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
         return result;
     }
 
-    private static void FillSeasonMetadata(MetadataResult<Season> result, Subject subject)
+    private static void FillSeasonMetadata(MetadataResult<Season> result, Subject subject, int? indexNumber = null)
     {
+        var cfg = Plugin.Instance!.Configuration;
+        var fallbackName = indexNumber switch
+        {
+            0 => "特典",
+            1 or null => "正片",
+            _ => $"第 {indexNumber} 季"
+        };
         result.Item = new Season();
         result.HasMetadata = true;
 
         result.Item.ProviderIds.Add(Constants.ProviderName, subject.Id.ToString());
         result.Item.CommunityRating = subject.Rating?.Score;
-        if (Configuration.UseBangumiSeasonTitle)
+        if (cfg.UseBangumiSeasonTitle && !string.IsNullOrEmpty(subject.Name))
         {
             result.Item.Name = subject.Name;
             result.Item.OriginalTitle = subject.OriginalName;
+        }
+        else
+        {
+            result.Item.Name = fallbackName;
         }
 
         result.Item.Overview = string.IsNullOrEmpty(subject.Summary) ? null : subject.Summary;
@@ -211,14 +222,23 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
     private async Task<MetadataResult<Season>> GetMetadataForVirtualSeason(SeasonInfo info, CancellationToken cancellationToken)
     {
         var result = new MetadataResult<Season> { ResultLanguage = Constants.Language };
-        if (!int.TryParse(info.ProviderIds.GetOrDefault(Constants.ProviderName), out var subjectId))
-            return result;
+
+        // Try season's own ID first, then inherit from parent series
+        if (!int.TryParse(info.ProviderIds.GetOrDefault(Constants.ProviderName), out var subjectId)
+            || subjectId <= 0)
+        {
+            if (!int.TryParse(info.SeriesProviderIds?.GetOrDefault(Constants.ProviderName), out subjectId)
+                || subjectId <= 0)
+            {
+                return result;
+            }
+        }
 
         var subject = await api.GetSubject(subjectId, cancellationToken);
         if (subject == null)
             return result;
 
-        FillSeasonMetadata(result, subject);
+        FillSeasonMetadata(result, subject, info.IndexNumber);
         result.Item.IndexNumber = info.IndexNumber;
         return result;
     }

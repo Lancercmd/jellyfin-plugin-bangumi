@@ -1,6 +1,7 @@
 using Jellyfin.Plugin.Bangumi.Configuration;
 using Jellyfin.Plugin.Bangumi.Parser.AnitomyParser;
 using Jellyfin.Plugin.Bangumi.Parser.BasicParser;
+using Jellyfin.Plugin.Bangumi.Parser.BangumiPlusParser;
 using Jellyfin.Plugin.Bangumi.Parser.TorrentParser;
 using Microsoft.Extensions.Logging;
 
@@ -17,6 +18,8 @@ public static class EpisodeParserFactory
                 context, new Logger<AnitomyEpisodeParser>(loggerFactory.CreateLogger<AnitomyEpisodeParser>())),
             EpisodeParserType.Torrent => new TorrentEpisodeParser(
                 context, new Logger<TorrentEpisodeParser>(loggerFactory.CreateLogger<TorrentEpisodeParser>())),
+            EpisodeParserType.BangumiPlus => new BangumiPlusEpisodeParser(
+                context, new Logger<BangumiPlusEpisodeParser>(loggerFactory.CreateLogger<BangumiPlusEpisodeParser>())),
             _ => throw new System.ArgumentOutOfRangeException(nameof(config), config.EpisodeParser, "Unknown episode parser"),
         };
 }
