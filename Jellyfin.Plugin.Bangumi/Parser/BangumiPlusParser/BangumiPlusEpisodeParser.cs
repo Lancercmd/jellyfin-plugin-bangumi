@@ -79,8 +79,12 @@ public class BangumiPlusEpisodeParser(
 
         // Extract episode number from filename
         var extracted = EpisodeNumberParser.Extract(Path.GetFileNameWithoutExtension(fileName));
-        log.Info("BangumiPlus: filename={File}, extracted={Number} (raw={Raw}, special={Special}, prefix={Prefix})",
-            fileName, extracted?.Number, extracted?.Raw, extracted?.IsSpecial, extracted?.Prefix);
+        log.Info(
+            "BangumiPlus: {File} -> extracted={Number} special={Special} raw={Raw}",
+            fileName,
+            extracted?.Number,
+            extracted?.IsSpecial,
+            extracted?.Raw);
 
         // Get episode list from API (with per-subject cache)
         var episodes = await GetEpisodeListCached(subjectId, context, log);
@@ -89,8 +93,6 @@ public class BangumiPlusEpisodeParser(
             log.Warn("BangumiPlus: no episodes found for subject {SubjectId}", subjectId);
             return null;
         }
-
-        log.Info("BangumiPlus: subject {SubjectId} has {Count} episodes", subjectId, episodes.Count);
 
         // Handle forced type (from local configuration)
         if (context.LocalConfiguration.GetForcedEpisodeType() is { } forcedType)
@@ -116,7 +118,7 @@ public class BangumiPlusEpisodeParser(
 
         if (matched != null)
         {
-            log.Info("BangumiPlus: matched to episode {Id} '{Name}' sort={Sort} type={Type}",
+            log.Info("BangumiPlus: matched to episode {Id} {Name} sort={Sort} type={Type}",
                 matched.Id, matched.Name, matched.Order, matched.Type);
 
             // Special episodes get season 0
@@ -134,7 +136,7 @@ public class BangumiPlusEpisodeParser(
                 Math.Abs(e.Order - fallbackIndex) < 0.1 && e.Type == type);
             if (fallbackMatch != null)
             {
-                log.Info("BangumiPlus: fallback matched episode {Id} '{Name}' sort={Sort}",
+                log.Info("BangumiPlus: fallback matched episode {Id} {Name} sort={Sort}",
                     fallbackMatch.Id, fallbackMatch.Name, fallbackMatch.Order);
                 return fallbackMatch;
             }
@@ -158,7 +160,9 @@ public class BangumiPlusEpisodeParser(
         var timer = Stopwatch.StartNew();
         if (_episodeCache.TryGetValue(subjectId, out var entry) && DateTime.Now - entry.CachedAt < CacheTtl)
         {
-            log.Info(
+            // Debug on purpose: a hit is the common case and would add one line
+            // per episode. The MISS line below is what a refresh actually needs.
+            log.Debug(
                 "BangumiPlus: episode list cache HIT subject={SubjectId} count={Count} in {Ms}ms",
                 subjectId,
                 entry.Episodes.Count,

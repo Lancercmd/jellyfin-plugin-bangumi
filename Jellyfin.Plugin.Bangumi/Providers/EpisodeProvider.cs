@@ -42,10 +42,20 @@ public class EpisodeProvider(BangumiApi api, Logger<EpisodeProvider> log, ILibra
         // Jellyfin's own merge/save/load. Timing only this provider separates
         // our cost from that overhead instead of guessing at it.
         var providerTimer = Stopwatch.StartNew();
-        void LogTiming() => log.Info(
-            "Episode timing {File}: provider={Ms}ms",
-            Path.GetFileName(info.Path),
-            providerTimer.ElapsedMilliseconds);
+        var timingLogged = false;
+
+        // `metadata for` already carries the file and the resolved episode, so the
+        // duration rides along on that line. The fallback only fires on paths that
+        // never reach it (parse failure or an exception).
+        void LogTiming()
+        {
+            if (timingLogged) return;
+            timingLogged = true;
+            log.Info(
+                "Episode timing {File}: provider={Ms}ms",
+                Path.GetFileName(info.Path),
+                providerTimer.ElapsedMilliseconds);
+        }
 
         using var refreshScope = BangumiApi.BeginRequestedRefresh(info.Path);
         var localConfiguration = await LocalConfiguration.ForPath(info.Path);
@@ -63,7 +73,12 @@ public class EpisodeProvider(BangumiApi api, Logger<EpisodeProvider> log, ILibra
                 ? await api.GetEpisode(savedId, cancellationToken)
                 : await parser.GetEpisode();
 
-            log.Info("metadata for {FilePath}: {EpisodeInfo}", Path.GetFileName(info.Path), episode);
+            log.Info(
+                "metadata for {FilePath}: {EpisodeInfo} ({Ms}ms)",
+                Path.GetFileName(info.Path),
+                episode,
+                providerTimer.ElapsedMilliseconds);
+            timingLogged = true;
         }
         catch (Exception e)
         {

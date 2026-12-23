@@ -2,7 +2,6 @@ using Jellyfin.Plugin.Bangumi.Model;
 using Jellyfin.Plugin.Bangumi.Providers;
 using Jellyfin.Plugin.Bangumi.Test.Util;
 using MediaBrowser.Controller.Providers;
-using MediaBrowser.Model.Entities;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using TvSeason = MediaBrowser.Controller.Entities.TV.Season;
 
@@ -98,58 +97,5 @@ public class SeasonMetadataTests
         Assert.IsNotNull(result.Item);
         Assert.AreEqual("第 3 季", result.Item!.Name);
         Assert.IsNull(result.Item.Overview);
-    }
-
-    /// <summary>
-    /// Jellyfin rewrites season 0's name to the library's SeasonZeroDisplayName
-    /// on every save unless the Name field is locked, so season 0 must claim the
-    /// lock — but only when the merge is guaranteed to keep our value.
-    /// </summary>
-    [TestMethod]
-    public void SeasonZero_EmptyCurrentName_ClaimsNameLock()
-    {
-        var result = new MetadataResult<TvSeason>();
-        SeasonProvider.FillSeasonMetadata(
-            result, SeriesSubject(), indexNumber: 0, isSeriesSubject: true, currentName: null);
-
-        Assert.AreEqual("特典", result.Item!.Name);
-        CollectionAssert.Contains(result.Item.LockedFields, MetadataField.Name);
-    }
-
-    [TestMethod]
-    public void SeasonZero_NameAlreadyOurs_ClaimsNameLock()
-    {
-        var result = new MetadataResult<TvSeason>();
-        SeasonProvider.FillSeasonMetadata(
-            result, SeriesSubject(), indexNumber: 0, isSeriesSubject: true, currentName: "特典");
-
-        Assert.AreEqual("特典", result.Item!.Name);
-        CollectionAssert.Contains(result.Item.LockedFields, MetadataField.Name);
-    }
-
-    /// <summary>
-    /// A foreign non-empty name is only replaced when the refresh replaces
-    /// data; locking then could pin "Specials" forever, so the lock is refused.
-    /// </summary>
-    [TestMethod]
-    public void SeasonZero_ForeignName_DoesNotClaimNameLock()
-    {
-        var result = new MetadataResult<TvSeason>();
-        SeasonProvider.FillSeasonMetadata(
-            result, SeriesSubject(), indexNumber: 0, isSeriesSubject: true, currentName: "Specials");
-
-        Assert.AreEqual("特典", result.Item!.Name);
-        CollectionAssert.DoesNotContain(result.Item.LockedFields, MetadataField.Name);
-    }
-
-    [TestMethod]
-    public void MainSeason_NeverClaimsNameLock()
-    {
-        var result = new MetadataResult<TvSeason>();
-        SeasonProvider.FillSeasonMetadata(
-            result, SeriesSubject(), indexNumber: 1, isSeriesSubject: true, currentName: null);
-
-        Assert.AreEqual("正片", result.Item!.Name);
-        CollectionAssert.DoesNotContain(result.Item.LockedFields, MetadataField.Name);
     }
 }

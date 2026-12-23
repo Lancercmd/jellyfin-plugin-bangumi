@@ -45,16 +45,6 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
         cancellationToken.ThrowIfCancellationRequested();
         Subject? subject = null;
 
-        // INF on purpose: the virtual-season path below logs nothing else, so a
-        // refresh that resolves to no metadata used to be completely invisible.
-        log.Info(
-            "Season lookup: path={Path}, index={Index}, ownId={OwnId}, seriesId={SeriesId}, currentName={Name}",
-            string.IsNullOrEmpty(info.Path) ? "(virtual)" : info.Path,
-            info.IndexNumber?.ToString() ?? "(null)",
-            info.ProviderIds.GetOrDefault(Constants.ProviderName) ?? "(none)",
-            info.SeriesProviderIds?.GetOrDefault(Constants.ProviderName) ?? "(none)",
-            info.Name ?? "(null)");
-
         if (string.IsNullOrEmpty(info.Path))
             return await GetMetadataForVirtualSeason(info, cancellationToken);
 
@@ -171,18 +161,10 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
         }
 
         var isSeriesSubject = IsSeriesSubject(info, subject);
-        FillSeasonMetadata(result, subject, info.IndexNumber, isSeriesSubject, info.Name);
-        log.Info(
-            "Season {Index} for {Path}: subject={SubjectId}, seriesSubject={SeriesSubject}, name='{Name}'",
-            info.IndexNumber?.ToString() ?? "(null)",
-            seasonPath,
-            subject.Id,
-            isSeriesSubject,
-            result.Item.Name);
+        FillSeasonMetadata(result, subject, info.IndexNumber, isSeriesSubject);
 
         if (info.IndexNumber != null)
         {
-            log.Info("Use exist Season {seasonNumber} for {parent}", info.IndexNumber, seasonPath);
             result.Item.IndexNumber = info.IndexNumber;
         }
         else if (Configuration.UseBangumiRelationChainForSeasonNumber)
@@ -191,7 +173,6 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
             {
                 var chain = await api.GetPrequelChainSubjectIds(subjectId, cancellationToken);
                 result.Item.IndexNumber = chain.Count;
-                log.Info("Use chain Season {seasonNumber} for {parent}", chain.Count, seasonPath);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -199,6 +180,16 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
                 log.Warn("Failed to infer season number for subject {SubjectId}: {Error}", subjectId, ex.Message);
             }
         }
+
+        // One line per season: the resolved index, the subject it landed on and
+        // the name that is about to be saved.
+        log.Info(
+            "Season {Index} for {Path}: subject={SubjectId} seriesSubject={SeriesSubject} name={Name}",
+            result.Item.IndexNumber?.ToString() ?? "(null)",
+            seasonPath,
+            subject.Id,
+            isSeriesSubject,
+            result.Item.Name);
 
         (await api.GetSubjectPersonInfos(subject.Id, cancellationToken)).ToList().ForEach(result.AddPerson);
         (await api.GetSubjectCharacters(subject.Id, cancellationToken)).ToList().ForEach(result.AddPerson);
@@ -222,8 +213,7 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
         MetadataResult<Season> result,
         Subject subject,
         int? indexNumber = null,
-        bool isSeriesSubject = false,
-        string? currentName = null)
+        bool isSeriesSubject = false)
     {
         var cfg = Plugin.Instance!.Configuration;
         var fallbackName = indexNumber switch
@@ -246,23 +236,6 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
                 ? subject.Name
                 : fallbackName;
             result.Item.Name = name;
-
-            // Jellyfin rewrites season 0's name to the library's
-            // SeasonZeroDisplayName on every save (SeasonMetadataService.
-            // BeforeSaveInternal) unless the Name field is locked, so a plain
-            // write only survives while the refresh replaces data. Lock the
-            // field only when the outcome is certain: an empty current name is
-            // always replaced by the merge, and a name we already wrote is left
-            // alone. A foreign non-empty name (e.g. "Specials") is replaced
-            // only on a replacing refresh, so locking then could pin the wrong
-            // value forever.
-            if (indexNumber == 0
-                && (string.IsNullOrEmpty(currentName)
-                    || string.Equals(currentName, name, StringComparison.Ordinal)))
-            {
-                result.Item.LockedFields = new[] { MetadataField.Name };
-            }
-
             return;
         }
         result.Item.CommunityRating = subject.Rating?.Score;
@@ -308,7 +281,7 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
                 || subjectId <= 0)
             {
                 log.Info(
-                    "Virtual season {Index}: no Bangumi id on the season or its series — returning empty",
+                    "Season {Index} (virtual): no Bangumi id on the season or its series — returning empty",
                     info.IndexNumber?.ToString() ?? "(null)");
                 return result;
             }
@@ -318,22 +291,21 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
         if (subject == null)
         {
             log.Warn(
-                "Virtual season {Index}: subject {SubjectId} not found — returning empty",
+                "Season {Index} (virtual): subject {SubjectId} not found — returning empty",
                 info.IndexNumber?.ToString() ?? "(null)",
                 subjectId);
             return result;
         }
 
         var isSeriesSubject = IsSeriesSubject(info, subject);
-        FillSeasonMetadata(result, subject, info.IndexNumber, isSeriesSubject, info.Name);
+        FillSeasonMetadata(result, subject, info.IndexNumber, isSeriesSubject);
         result.Item.IndexNumber = info.IndexNumber;
         log.Info(
-            "Virtual season {Index}: subject={SubjectId}, seriesSubject={SeriesSubject}, name='{Name}', nameLocked={Locked}",
+            "Season {Index} (virtual): subject={SubjectId} seriesSubject={SeriesSubject} name={Name}",
             info.IndexNumber?.ToString() ?? "(null)",
             subject.Id,
             isSeriesSubject,
-            result.Item.Name,
-            result.Item.LockedFields.Contains(MetadataField.Name));
+            result.Item.Name);
         return result;
     }
 
