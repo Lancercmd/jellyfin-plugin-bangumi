@@ -45,6 +45,16 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
         cancellationToken.ThrowIfCancellationRequested();
         Subject? subject = null;
 
+        // INF on purpose: the virtual-season path below logs nothing else, so a
+        // refresh that resolves to no metadata used to be completely invisible.
+        log.Info(
+            "Season lookup: path={Path}, index={Index}, ownId={OwnId}, seriesId={SeriesId}, currentName={Name}",
+            string.IsNullOrEmpty(info.Path) ? "(virtual)" : info.Path,
+            info.IndexNumber?.ToString() ?? "(null)",
+            info.ProviderIds.GetOrDefault(Constants.ProviderName) ?? "(none)",
+            info.SeriesProviderIds?.GetOrDefault(Constants.ProviderName) ?? "(none)",
+            info.Name ?? "(null)");
+
         if (string.IsNullOrEmpty(info.Path))
             return await GetMetadataForVirtualSeason(info, cancellationToken);
 
@@ -139,15 +149,36 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
             subjectId = await ProcessMultiSeasonFolder(subjectId, info, cancellationToken);
 
         if (subjectId <= 0)
+        {
+            log.Info(
+                "Season {Index} for {Path}: no Bangumi subject id resolved — returning empty",
+                info.IndexNumber?.ToString() ?? "(null)",
+                seasonPath);
             return result;
+        }
 
         subject ??= await api.GetSubject(subjectId, cancellationToken);
 
         // return if subject still not found
         if (subject == null)
+        {
+            log.Warn(
+                "Season {Index} for {Path}: subject {SubjectId} not found — returning empty",
+                info.IndexNumber?.ToString() ?? "(null)",
+                seasonPath,
+                subjectId);
             return result;
+        }
 
-        FillSeasonMetadata(result, subject, info.IndexNumber, IsSeriesSubject(info, subject));
+        var isSeriesSubject = IsSeriesSubject(info, subject);
+        FillSeasonMetadata(result, subject, info.IndexNumber, isSeriesSubject, info.Name);
+        log.Info(
+            "Season {Index} for {Path}: subject={SubjectId}, seriesSubject={SeriesSubject}, name='{Name}'",
+            info.IndexNumber?.ToString() ?? "(null)",
+            seasonPath,
+            subject.Id,
+            isSeriesSubject,
+            result.Item.Name);
 
         if (info.IndexNumber != null)
         {
@@ -191,7 +222,8 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
         MetadataResult<Season> result,
         Subject subject,
         int? indexNumber = null,
-        bool isSeriesSubject = false)
+        bool isSeriesSubject = false,
+        string? currentName = null)
     {
         var cfg = Plugin.Instance!.Configuration;
         var fallbackName = indexNumber switch
@@ -210,9 +242,27 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
         // "特典" would show the TV synopsis and the TV air date.
         if (isSeriesSubject)
         {
-            result.Item.Name = cfg.UseBangumiSeasonTitle && !string.IsNullOrEmpty(subject.Name)
+            var name = cfg.UseBangumiSeasonTitle && !string.IsNullOrEmpty(subject.Name)
                 ? subject.Name
                 : fallbackName;
+            result.Item.Name = name;
+
+            // Jellyfin rewrites season 0's name to the library's
+            // SeasonZeroDisplayName on every save (SeasonMetadataService.
+            // BeforeSaveInternal) unless the Name field is locked, so a plain
+            // write only survives while the refresh replaces data. Lock the
+            // field only when the outcome is certain: an empty current name is
+            // always replaced by the merge, and a name we already wrote is left
+            // alone. A foreign non-empty name (e.g. "Specials") is replaced
+            // only on a replacing refresh, so locking then could pin the wrong
+            // value forever.
+            if (indexNumber == 0
+                && (string.IsNullOrEmpty(currentName)
+                    || string.Equals(currentName, name, StringComparison.Ordinal)))
+            {
+                result.Item.LockedFields = new[] { MetadataField.Name };
+            }
+
             return;
         }
         result.Item.CommunityRating = subject.Rating?.Score;
@@ -257,16 +307,33 @@ public class SeasonProvider(BangumiApi api, Logger<SeasonProvider> log, ILibrary
             if (!int.TryParse(info.SeriesProviderIds?.GetOrDefault(Constants.ProviderName), out subjectId)
                 || subjectId <= 0)
             {
+                log.Info(
+                    "Virtual season {Index}: no Bangumi id on the season or its series — returning empty",
+                    info.IndexNumber?.ToString() ?? "(null)");
                 return result;
             }
         }
 
         var subject = await api.GetSubject(subjectId, cancellationToken);
         if (subject == null)
+        {
+            log.Warn(
+                "Virtual season {Index}: subject {SubjectId} not found — returning empty",
+                info.IndexNumber?.ToString() ?? "(null)",
+                subjectId);
             return result;
+        }
 
-        FillSeasonMetadata(result, subject, info.IndexNumber, IsSeriesSubject(info, subject));
+        var isSeriesSubject = IsSeriesSubject(info, subject);
+        FillSeasonMetadata(result, subject, info.IndexNumber, isSeriesSubject, info.Name);
         result.Item.IndexNumber = info.IndexNumber;
+        log.Info(
+            "Virtual season {Index}: subject={SubjectId}, seriesSubject={SeriesSubject}, name='{Name}', nameLocked={Locked}",
+            info.IndexNumber?.ToString() ?? "(null)",
+            subject.Id,
+            isSeriesSubject,
+            result.Item.Name,
+            result.Item.LockedFields.Contains(MetadataField.Name));
         return result;
     }
 
