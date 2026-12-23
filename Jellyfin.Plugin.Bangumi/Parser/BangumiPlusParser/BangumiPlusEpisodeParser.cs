@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -154,13 +155,23 @@ public class BangumiPlusEpisodeParser(
     private static async Task<List<Episode>?> GetEpisodeListCached(
         int subjectId, EpisodeParserContext context, Logger<BangumiPlusEpisodeParser> log)
     {
+        var timer = Stopwatch.StartNew();
         if (_episodeCache.TryGetValue(subjectId, out var entry) && DateTime.Now - entry.CachedAt < CacheTtl)
         {
-            log.Debug("BangumiPlus: using cached episode list for subject {SubjectId} ({Count} episodes)", subjectId, entry.Episodes.Count);
+            log.Info(
+                "BangumiPlus: episode list cache HIT subject={SubjectId} count={Count} in {Ms}ms",
+                subjectId,
+                entry.Episodes.Count,
+                timer.ElapsedMilliseconds);
             return entry.Episodes;
         }
 
         var episodes = (await context.Api.GetSubjectEpisodeList(subjectId, null, 0, context.Token))?.ToList();
+        log.Info(
+            "BangumiPlus: episode list cache MISS subject={SubjectId} count={Count} in {Ms}ms",
+            subjectId,
+            episodes?.Count ?? 0,
+            timer.ElapsedMilliseconds);
         if (episodes != null && episodes.Count > 0)
         {
             _episodeCache[subjectId] = (episodes, DateTime.Now);

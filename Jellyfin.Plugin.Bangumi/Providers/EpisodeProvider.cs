@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -37,6 +38,15 @@ public class EpisodeProvider(BangumiApi api, Logger<EpisodeProvider> log, ILibra
         if (string.IsNullOrEmpty(info.Path))
             return new MetadataResult<Episode> { ResultLanguage = Constants.Language };
 
+        // INF on purpose: the wall clock between two episodes also contains
+        // Jellyfin's own merge/save/load. Timing only this provider separates
+        // our cost from that overhead instead of guessing at it.
+        var providerTimer = Stopwatch.StartNew();
+        void LogTiming() => log.Info(
+            "Episode timing {File}: provider={Ms}ms",
+            Path.GetFileName(info.Path),
+            providerTimer.ElapsedMilliseconds);
+
         using var refreshScope = BangumiApi.BeginRequestedRefresh(info.Path);
         var localConfiguration = await LocalConfiguration.ForPath(info.Path);
 
@@ -62,7 +72,11 @@ public class EpisodeProvider(BangumiApi api, Logger<EpisodeProvider> log, ILibra
 
         var result = new MetadataResult<Episode> { ResultLanguage = Constants.Language };
 
-        if (localConfiguration.Skip) return result;
+        if (localConfiguration.Skip)
+        {
+            LogTiming();
+            return result;
+        }
 
         var forcedType = localConfiguration.GetForcedEpisodeType();
         var parent = libraryManager.FindByPath(Path.GetDirectoryName(info.Path)!, true);
@@ -84,6 +98,7 @@ public class EpisodeProvider(BangumiApi api, Logger<EpisodeProvider> log, ILibra
                 result.Item = new Episode { ParentIndexNumber = 0 };
             }
 
+            LogTiming();
             return result;
         }
 
@@ -110,12 +125,18 @@ public class EpisodeProvider(BangumiApi api, Logger<EpisodeProvider> log, ILibra
         if (seasonId != Guid.Empty) result.Item.SeasonId = seasonId;
 
         if (result.Item.ParentIndexNumber > 0)
+        {
+            LogTiming();
             return result;
+        }
 
         // use title and overview from special episode subject if episode data is empty
         var series = await api.GetSubject(episode.ParentId, cancellationToken);
         if (series == null)
+        {
+            LogTiming();
             return result;
+        }
 
         if (string.IsNullOrEmpty(result.Item.Name) || string.IsNullOrEmpty(result.Item.OriginalTitle) || string.IsNullOrEmpty(result.Item.Overview))
         {
@@ -140,6 +161,7 @@ public class EpisodeProvider(BangumiApi api, Logger<EpisodeProvider> log, ILibra
         if (episode.Order % 1 != 0)
             result.Item.AirsBeforeEpisodeNumber = (int)Math.Ceiling(episode.Order);
 
+        LogTiming();
         return result;
     }
 
