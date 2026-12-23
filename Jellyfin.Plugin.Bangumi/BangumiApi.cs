@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -148,8 +148,21 @@ public partial class BangumiApi
         {
             var episodeList = (await archive.SubjectEpisodeRelation.GetEpisodes(id, token))
                 .Where(x => x.Type == type || type == null)
-                .Select(x => x.ToEpisode());
-            if (episodeList.Any()) return episodeList;
+                .Select(x => x.ToEpisode())
+                .ToList();
+            // Only use archive data if ALL episodes have valid names
+            // and no episode is "recently aired" (within DaysBeforeUsingArchiveData threshold).
+            // Recently aired episodes need fresh API data; archive may be stale.
+            if (episodeList.Count > 0
+                && episodeList.All(x => !string.IsNullOrWhiteSpace(x.OriginalNameRaw) || !string.IsNullOrWhiteSpace(x.ChineseNameRaw)))
+            {
+                var daysBefore = _plugin.Configuration.DaysBeforeUsingArchiveData;
+                var isAnyRecent = daysBefore > 0 && episodeList.Any(x =>
+                    DateTime.TryParse(x.AirDate, out var airDate)
+                    && airDate >= DateTime.Now.Subtract(TimeSpan.FromDays(daysBefore)));
+                if (!isAnyRecent)
+                    return episodeList;
+            }
         }
 #endif
 

@@ -13,7 +13,8 @@ public enum EpisodeParserType
 {
     Basic,
     AnitomySharp,
-    Torrent
+    Torrent,
+    BangumiPlus
 }
 
 public class PluginConfiguration : BasePluginConfiguration
@@ -86,6 +87,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool AllowCrossSubjectEpisodeMatching { get; set; } = false;
 
     public bool AlwaysReplaceEpisodeNumber { get; set; }
+
+    /// <summary>
+    ///     Automatically compute episode offset when Bangumi's first sort is neither 0 nor 1.
+    ///     Aligns local episode 01 to the first sort value.
+    /// </summary>
+    public bool AutoEpisodeOffset { get; set; }
 
     public bool ProcessMultiSeasonFolder { get; set; } = false;
     

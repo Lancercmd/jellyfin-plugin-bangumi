@@ -107,7 +107,9 @@ public class MissingEpisodeProvider(ArchiveData archive, ILibraryManager library
                     SeriesName = item.Name,
                     SeasonId = season.Id,
                     SeasonName = season.Name,
-                    SeriesPresentationUniqueKey = item.GetPresentationUniqueKey()
+                    SeriesPresentationUniqueKey = item.GetPresentationUniqueKey(),
+                    // Placeholder path prevents Path.Combine(null, ...) crash in ImageSaver
+                    Path = path != null ? System.IO.Path.Combine(path, $".bangumi-missing-{source.Id}") : null
                 };
                 ApplyMetadata(placeholder, source, season, local);
                 placeholder.SetProviderId(OwnershipKey, "1");
@@ -139,7 +141,7 @@ public class MissingEpisodeProvider(ArchiveData archive, ILibraryManager library
     }
 
     internal static bool IsOwned(Episode episode) => episode.IsVirtualItem
-        && string.IsNullOrEmpty(episode.Path) && episode.GetProviderId(OwnershipKey) == "1";
+        && episode.GetProviderId(OwnershipKey) == "1";
 
     internal static bool ShouldImport(Model.Episode episode, LocalConfiguration local, PluginConfiguration configuration, DateTime today)
     {
